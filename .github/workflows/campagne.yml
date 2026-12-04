@@ -1,0 +1,51 @@
+name: Campaign
+
+# Pre-release campaign (campagne/README.md) against the fractum commit in
+# FRACTUM_REF, or the one given by hand.
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      fractum_ref:
+        description: 'katvio/fractum commit or tag (default: FRACTUM_REF)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  campaign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0  # v7.0.0
+        with:
+          persist-credentials: false
+
+      - name: Commit under campaign
+        id: ref
+        env:
+          GIVEN: ${{ inputs.fractum_ref }}
+        run: |
+          ref=${GIVEN:-$(grep -v '^#' FRACTUM_REF | head -n 1)}
+          if ! printf '%s' "$ref" | grep -Eq '^([0-9a-f]{40}|v[0-9]+\.[0-9]+\.[0-9]+)$'; then
+            echo "::error::expected a full commit SHA or a vX.Y.Z tag, got $ref"; exit 1
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout fractum
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0  # v7.0.0
+        with:
+          repository: katvio/fractum
+          ref: ${{ steps.ref.outputs.ref }}
+          path: fractum
+          persist-credentials: false
+
+      - name: Campaign
+        run: sh campagne/run.sh fractum
+
+      - name: Report
+        if: always()
+        run: cat campagne/rapports/*.md >> "$GITHUB_STEP_SUMMARY"

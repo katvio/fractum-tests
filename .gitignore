@@ -23,3 +23,5 @@ _bmad/
 vulnhuntr.log
 reports/
 strix_runs/
+campagne/pannes.*/
+campagne/tests/__pycache__/
